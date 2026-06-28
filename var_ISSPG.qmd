@@ -1,0 +1,1049 @@
+---
+title: "var_ISSPG"
+format: html
+editor: visual
+---
+
+# Préparation des données
+
+## 1996 — Import des données et recodage
+
+### Import
+
+```{r}
+library(knitr)
+library(haven)
+library(tidyverse)
+ISSPG1996 <- read_sav("ISSP-G 1996.sav") %>% 
+  select(genre = SEX, age = AGE, EDUCYRS = EDUCYRS, govprovjobs = V36, govcontrolprices = V37, govdimbusinessreg = V21, healthspend = V26, educspend = V28, taxonrich = V57, dipl_1996 = F_DEGREE, posgd = SCALE_LR, revenus = INCOME) %>% 
+  mutate(dipl_2006 = NA, dipl_2016 = NA, date = 1996) %>% 
+  mutate(dipl_1996 = factor(dipl_1996,
+                       levels = c("1", "2", "3", "4", "5", "6", "7"),
+                       labels = c("Aucun", "École primaire", "Jusqu'au brevet", "Jusqu'au bac", "Bac +2", "Bac +4", "Supérieur ou égal à bac+5")),
+         revenus = factor(revenus))
+
+
+```
+
+### Recodage éducation et revenu en quintiles
+
+```{r}
+riditeduc_1996 <- ISSPG1996 %>%  
+  drop_na(dipl_1996) %>%
+    mutate(dipl_1996 = as_factor(dipl_1996),
+         dipl_1996 = fct_relevel(dipl_1996, c("Aucun", "École primaire", "Jusqu'au brevet", "Jusqu'au bac", "Bac +2", "Bac +4", "Supérieur ou égal à bac+5"))) %>%
+  group_by(dipl_1996) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         riditeduc       = cumfreqprev + 0.5 * freq) %>%
+  select(dipl_1996, riditeduc)
+
+ISSPG1996 <- ISSPG1996 %>%
+  left_join(riditeduc_1996, by = c("dipl_1996"))
+
+
+
+riditrev_1996 <- ISSPG1996 %>% 
+  drop_na(revenus) %>%
+  mutate(revenus = as_factor(revenus),
+        revenus = fct_relevel(revenus, c("0","1","2","3","4","5","6","7","8","9","10","11"))) %>% 
+  group_by(revenus) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         riditrev       = cumfreqprev + 0.5 * freq) %>%
+  select(revenus, riditrev)
+
+ISSPG1996 <- ISSPG1996 %>%
+  left_join(riditrev_1996, by = c("revenus"))
+
+ISSPG1996$rich <- case_when(ISSPG1996$riditrev<20~1,
+                       ISSPG1996$riditrev<40~2,
+                       ISSPG1996$riditrev<60~3,
+                       ISSPG1996$riditrev<80~4,
+                       ISSPG1996$riditrev<100~5)
+
+ISSPG1996 <- ISSPG1996 %>% select(-riditrev, -revenus)
+```
+
+## 2006 — Import des données et recodage
+
+### Import
+
+```{r}
+ISSPG2006 <- read_sav("ISSP-G 2006.sav") %>% 
+  select(genre = SEX, age = AGE, EDUCYRS = EDUCYRS, dipl_2006 = FR_DEGR, govprovjobs = V25, govcontrolprices = V26, govdimbusinessreg = V13, healthspend = V18, educspend = V20, taxonrich = V51, posgd = FR_LRSCAL, revenus = FR_INC) %>% 
+  mutate(dipl_1996 = NA, dipl_2016 = NA, date = 2006) %>% 
+  mutate(dipl_2006 = factor(dipl_2006,
+                       levels = c("1", "2", "8", "3","9", "10", "11", "4", "5", "6", "7"),
+                       labels = c("Aucun", "École primaire sans CEP", "École primaire avec CEP", "Jusqu'au brevet", "CAP/BEP sans Bac", "CAP/BEP avec Bac", "Lycée (filière générale) sans Bac", "Lycée (filière générale) avec Bac", "Bac +2", "Bac +4", "Supérieur ou égal à bac+5")))
+```
+
+### Recodage éducation et revenu en quintiles
+
+```{r}
+riditeduc_2006 <- ISSPG2006 %>% 
+  drop_na(dipl_2006) %>%
+    mutate(dipl_2006 = as_factor(dipl_2006),
+         dipl_2006 = fct_relevel(dipl_2006, c("Aucun", "École primaire sans CEP", "École primaire avec CEP", "Jusqu'au brevet", "CAP/BEP sans Bac", "Lycée (filière générale) sans Bac", "CAP/BEP avec Bac",  "Lycée (filière générale) avec Bac", "Bac +2", "Bac +4", "Supérieur ou égal à bac+5"))) %>%
+  group_by(dipl_2006) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         riditeduc       = cumfreqprev + 0.5 * freq) %>%
+  select(dipl_2006, riditeduc)
+
+ISSPG2006 <- ISSPG2006 %>%
+  left_join(riditeduc_2006, by = c("dipl_2006"))
+
+ISSPG2006$revenus <- case_when(ISSPG2006$revenus<999999~ISSPG2006$revenus)
+
+ISSPG2006 = mutate(ISSPG2006, rich = ntile(ISSPG2006$revenus,5))
+
+ISSPG2006 <- ISSPG2006 %>% select(-revenus)
+```
+
+## 2016 — Import des données et recodage
+
+### Import
+
+```{r}
+ISSPG2016 <- read_sav("ISSP-G 2016.sav") %>% 
+  select(genre = SEX, age = AGE, EDUCYRS = EDUCYRS, dipl_2016 = FR_DEGR, govprovjobs = V21, govcontrolprices = V22, govdimbusinessreg = V9, healthspend = V14, educspend = V16, taxonrich = V51, posgd = FR_PARTY_LR, revenus = FR_INC) %>% 
+  mutate(dipl_1996 = NA, dipl_2006 = NA, date = 2016) %>% 
+  mutate(dipl_2016 = factor(dipl_2016,
+                     levels = c("1","2","3","4","5","6","7","8","9","10","11"),
+                     labels = c("Aucun", "École primaire sans CEP", "École primaire avec CEP", "Jusqu'au brevet", "Enseignement pro sans CAP/BEP", "CAP/BEP sans Bac", "CAP/BEP avec Bac", "Lycée (filière générale) sans Bac", "Lycée (filière générale) avec Bac", "Bac +3", "Supérieur ou égal à Bac+4")))
+```
+
+### Recodage éducation et revenu en quintiles
+
+```{r}
+ridit_2016 <- ISSPG2016 %>%  
+  drop_na(dipl_2016) %>%
+    mutate(dipl_2016 = as_factor(dipl_2016),
+         dipl_2016 = fct_relevel(dipl_2016, c("Aucun", "École primaire sans CEP", "École primaire avec CEP", "Jusqu'au brevet", "Enseignement pro sans CAP/BEP", "CAP/BEP sans Bac",  "Lycée (filière générale) sans Bac", "CAP/BEP avec Bac", "Lycée (filière générale) avec Bac", "Bac +3", "Supérieur ou égal à Bac+4"))) %>%
+  group_by(dipl_2016) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         riditeduc       = cumfreqprev + 0.5 * freq) %>%
+  select(dipl_2016, riditeduc)
+
+ISSPG2016 <- ISSPG2016 %>% 
+  left_join(ridit_2016, by = c("dipl_2016"))
+
+ISSPG2016$revenus <- case_when(ISSPG2016$revenus<999999~ISSPG2016$revenus)
+
+ISSPG2016 = mutate(ISSPG2016, rich = ntile(ISSPG2016$revenus,5))
+
+ISSPG2016 <- ISSPG2016 %>% select(-revenus)
+```
+
+## Réunion des trois bases
+
+```{r}
+ISSPG <- bind_rows(ISSPG1996, ISSPG2006, ISSPG2016)
+
+rm(riditrev_1996, riditeduc_1996, riditeduc_2006, ridit_2016)
+```
+
+# Production des statistiques descriptives
+
+## Recodage des modalités en clair et tableau
+
+```{r}
+ISSPG_clair <- ISSPG %>% 
+  mutate(genre = factor(genre, 
+                        levels = c("2", "1"),
+                        labels = c("Femme", "Homme")),
+  govprovjobs = factor(govprovjobs,
+                                levels = c("1","2","3","4","8"),
+                                labels = c("Tout à fait", "Probablement", "Probablement pas", "Pas du tout", "Ne peut pas dire")),
+  govcontrolprices = factor(govcontrolprices,
+                                   levels = c("1","2","3","4","8"),
+                                   labels = c("Tout à fait", "Probablement", "Probablement pas", "Pas du tout", "Ne peut pas dire")),
+  govdimbusinessreg = factor(govdimbusinessreg,
+                                   levels = c("1","2","3","4","5", "8"),
+                                   labels = c("Très favorable", "Assez favorable", "Ni pour ni contre", "Assez défavorable", "Très défavorable", "Ne peut pas dire")),
+  healthspend = factor(healthspend,
+                                   levels = c("1","2","3","4","5","8"),
+                                   labels = c("Dépenser beaucoup plus", "Dépenser plus", "Maintenir dépenses actuelles", "Dépenser moins", "Dépenser beaucoup moins", "Ne peut pas dire")),
+  educspend = factor(educspend,
+                            levels = c("1","2","3","4","5","8"),
+                            labels = c("Dépenser beaucoup plus", "Dépenser plus", "Maintenir dépenses actuelles", "Dépenser moins", "Dépenser beaucoup moins", "Ne peut pas dire")),
+  taxonrich = factor(taxonrich,
+                            levels = c("1","2","3","4","5","8"),
+                            labels = c("Beaucoup trop élevés", "Trop élevés", "Comme il faut", "Trop faibles", "Beaucoup trop faibles", "Ne peut pas dire")),
+  posgd = factor(posgd,
+                 levels = c("1","2","3","4","5","6","7","8","9","10","97","98"),
+                 labels = c("Gauche (1-2)", "Gauche (1-2)", "Centre gauche (3-4)", "Centre gauche (3-4)", "Centre (5)", "Centre droit (6-7)", "Centre droit (6-7)", "Droite (8-10)", "Droite (8-10)","Droite (8-10)", "Ne peut choisir", "Ne peut choisir")))
+
+
+library(dplyr)
+library(gtsummary)
+library(kableExtra)
+opts_current$set(label = "stats_desc_ISSP")
+sumstats_ISSPG <- ISSPG_clair %>% 
+  select(genre, posgd, govprovjobs, govcontrolprices, govdimbusinessreg, healthspend, educspend, taxonrich) %>% 
+  drop_na() %>% 
+  tbl_wide_summary(statistic = c("{n}", "{p}%", "{N}"),
+                   label = list(genre = "Genre", 
+                                posgd = "Positionnement politique sur une échelle gauche-droite (1 à 10)",
+                                govprovjobs = "Globalement, les responsabilités suivantes incombent-elles ou non au gouvernement : garantir un emploi à chacun ?",
+                                govcontrolprices = "Globalement, les responsabilités suivantes incombent-elles ou non au gouvernement : contrôler les prix ?",
+                                govdimbusinessreg = "Voici quelques actions économiques que le gouvernement pourrait faire. Pour chacune d'elles, pouvez-vous m'indiquer votre degré d'approbation ou de désapprobation : assouplir la réglementation du commerce et des allaires ?",
+                                healthspend = "Pour chacun des secteurs suivants, pouvez-vous me dire si vous souhaiteriez que le gouvernement dépense plus ou moins ? N'oubliez pas que dépenser « beaucoup plus » peut entraîner une augmentation des impôts : la santé.",
+                                educspend = "Pour chacun des secteurs suivants, pouvez-vous me dire si vous souhaiteriez que le gouvernement dépense plus ou moins ? N'oubliez pas que dépenser « beaucoup plus » peut entraîner une augmentation des impôts : l'éducation.",
+                                taxonrich = "Globalement, comment évaluez-vous le régime fiscal français actuel, en tenant compte à nouveau de tous les impôts, taxes ou prélèvements ? D'abord, diriez-vous que, pour les revenus élevés, ces impôts sont ..."
+                                )) %>% 
+  bold_labels() %>% 
+  modify_header(label ~ "**Variable**") %>% 
+  as_kable_extra(format = "latex", booktabs = TRUE, longtable = TRUE, caption = "Statistiques descriptives ISSP (sans la variable diplôme)") %>%
+  kable_styling(latex_options = c("repeat_header")) %>% 
+  column_spec(1, width = "9cm") %>% 
+  column_spec(2:4, width = "1.5cm")
+
+sumstats_ISSPG_latex <- gsub(
+  pattern     = "(\\\\textbf\\{.+?\\}) &  &  & \\\\\\\\",
+  replacement = "\\\\multicolumn{4}{p{13,5cm}}{\\1} \\\\\\\\",
+  x           = sumstats_ISSPG,
+  perl        = TRUE
+)
+```
+
+## Graphiques
+
+### Positionnement politique (pour annexe)
+
+```{r}
+stats_posgd_ISSP <- ISSPG %>% subset(posgd < 97) %>%   summarise(
+    moyenne    = mean(posgd),
+    mediane    = median(posgd),
+    ecart_type = sd(posgd),
+    q1         = quantile(posgd, 0.25),
+    q3         = quantile(posgd, 0.75)
+  )
+
+df_posgd_ISSP <- ISSPG %>%
+  subset(posgd <11) %>%
+  subset(posgd > 0) %>% 
+  count(posgd) %>%
+  mutate(freq = n / sum(n) * 100)
+
+
+graph_posgd_ISSP <- ggplot(df_posgd_ISSP, aes(x = factor(posgd), y = freq)) +
+  geom_bar(stat = "identity", fill = "steelblue", color = "white") +
+  # Pourcentages à l'intérieur des barres
+  geom_text(aes(label = paste0(round(freq, 1), "%")),
+            vjust = 1.5, color = "white", size = 3) +
+  # Ligne moyenne
+  geom_vline(xintercept = stats_posgd_ISSP$moyenne,
+             color = "red", linetype = "dashed", linewidth = 0.8) +
+  # Ligne médiane
+  geom_vline(xintercept = stats_posgd_ISSP$mediane,
+             color = "orange", linetype = "dotted", linewidth = 0.8) +
+  # Lignes Q1 et Q3
+  geom_vline(xintercept = stats_posgd_ISSP$q1,
+             color = "darkgreen", linetype = "longdash", linewidth = 0.4) +
+  geom_vline(xintercept = stats_posgd_ISSP$q3,
+             color = "darkgreen", linetype = "longdash", linewidth = 0.4) +
+  # Annotation des statistiques
+  annotate("text",
+           x     = stats_posgd_ISSP$moyenne + 3.3,
+           y     = max(df_posgd_ISSP$freq) * 0.95,
+           label = paste0("Moyenne : ",    round(stats_posgd_ISSP$moyenne, 2),
+                          "\nMédiane : ",  stats_posgd_ISSP$mediane,
+                          "\nÉcart-type : ", round(stats_posgd_ISSP$ecart_type, 2),
+                          "\nQ1 : ",       stats_posgd_ISSP$q1,
+                          "\nQ3 : ",       stats_posgd_ISSP$q3),
+           hjust = 0, color = "black", size = 3.5) +
+  scale_x_discrete(labels = 1:10) +
+  labs(
+    x     = "Position (1 = très à gauche, 10 = très à droite)",
+    y     = "Fréquence (%)"
+  ) +
+  theme_classic()
+```
+
+### Diplôme
+
+```{r}
+library(forcats)
+
+df_dipl1996_ISSP <- ISSPG %>% select(dipl_1996) %>% 
+           drop_na() %>% 
+  count(dipl_1996) %>%
+  mutate(freq = n / sum(n) * 100) 
+
+
+
+df_dipl2006_ISSP <- ISSPG %>% select(dipl_2006)  %>% 
+           drop_na()  %>% 
+  count(dipl_2006) %>%
+  mutate(freq = n / sum(n) * 100) 
+
+df_dipl2016_ISSP <- ISSPG %>% select(dipl_2016) %>% 
+           drop_na() %>%
+  count(dipl_2016) %>%
+  mutate(freq = n / sum(n) * 100) 
+```
+
+# ACM
+
+## Recodage pour ACM
+
+```{r}
+ISSPG_ACM <- ISSPG %>% 
+  mutate(genre = factor(genre, 
+                        levels = c("2", "1"),
+                        labels = c("femme", "homme")),
+  govprovjobs = factor(govprovjobs,
+                                levels = c("1","2","3","4"),
+                                labels = c("taf", "prob", "non", "non")),
+  govcontrolprices = factor(govcontrolprices,
+                                   levels = c("1","2","3","4"),
+                                   labels = c("taf", "prob", "non", "non")),
+  govdimbusinessreg = factor(govdimbusinessreg,
+                                   levels = c("1","2","3","4","5"),
+                                   labels = c("tf", "af", "npnc", "non", "non")),
+  healthspend = factor(healthspend,
+                                   levels = c("1","2","3","4","5"),
+                                   labels = c("plus", "plus", "tq", "moins", "moins")),
+  educspend = factor(educspend,
+                            levels = c("1","2","3","4","5"),
+                            labels = c("plus", "plus", "tq", "moins", "moins")),
+  taxonrich = factor(taxonrich,
+                            levels = c("1","2","3","4","5"),
+                            labels = c("moins", "moins", "tq", "plus", "plus")),
+  posgd = factor(posgd,
+                 levels = c("1","2","3","4","5","6","7","8","9","10"),
+                 labels = c("gauche", "gauche", "centregauche", "centregauche", "centre", "centredroit", "centredroit", "droite", "droite","droite")))
+
+ISSPG_ACM$educ<- case_when(ISSPG_ACM$riditeduc<20~"q1e",
+                             ISSPG_ACM$riditeduc<40~"q2e",
+                             ISSPG_ACM$riditeduc<60~"q3e",
+                             ISSPG_ACM$riditeduc<80~"q4e",
+                             ISSPG_ACM$riditeduc>=80~"q5e")
+
+ISSPG_ACM$rich<- case_when(ISSPG_ACM$rich==1~"q1r",
+                             ISSPG_ACM$rich==2~"q2r",
+                             ISSPG_ACM$rich==3~"q3r",
+                             ISSPG_ACM$rich==4~"q4r",
+                             ISSPG_ACM$rich==5~"q5r")
+
+ISSPG_ACM$rich <- as_factor(ISSPG_ACM$rich)
+ISSPG_ACM$educ <- as_factor(ISSPG_ACM$educ)
+
+ISSPG_ACM$classage <- case_when(ISSPG_ACM$age<25 ~"18-24",
+                                ISSPG_ACM$age<45~"25-44",
+                                ISSPG_ACM$age<65~"45-64",
+                                ISSPG_ACM$age>64~"65etplus")
+ISSPG_ACM = mutate(ISSPG_ACM, classage = factor(ISSPG_ACM$classage),
+                   classage = fct_relevel(classage, c("18-24", "25-44", "45-64","65etplus")))
+
+ISSPG_ACM$genre <- as_factor(ISSPG_ACM$genre)
+ISSPG_ACM$date <- as_factor(ISSPG_ACM$date)
+```
+
+## Sélection des variables et chargement des paquets
+
+```{r}
+ISSP_ACM_final <- ISSPG_ACM %>% select(govprovjobs, govcontrolprices, govdimbusinessreg, healthspend, educspend, taxonrich, educ, classage, genre, date, rich, posgd) %>% drop_na() %>% mutate(rich=factor(rich,
+                                          levels = c("q5r", "q4r", "q3r", "q2r", "q1r"),
+                                          labels = c("q5r", "mid60%r", "mid60%r", "mid60%r", "q1r")))
+
+
+
+library(FactoMineR)
+library(RColorBrewer)
+library(ggrepel)
+library(explor)
+library(questionr)
+```
+
+## Réalisation de l'ACM
+
+```{r}
+library(ggplot2)  # pour les graphiques
+library(GDAtools)
+
+mca_ISSP <- speMCA(ISSP_ACM_final[,1:6], excl=NULL)
+modif.rate(mca_ISSP)$modif
+ggcloud_indiv(mca_ISSP, density = "hex", hex.bin = 10)
+ACM_ISSP_var_act <- ggcloud_variables(mca_ISSP, shapes = FALSE, legend = "none", textsize = 5)
+ggeta2_variables(mca_ISSP) + ggtitle("Carré des liaisons")
+vcloud <- ggcloud_variables(mca_ISSP, shapes=FALSE, col="lightgray", textsize = 6)
+ACM_ISSP_var_sup <- ggadd_supvars(vcloud, mca_ISSP, ISSP_ACM_final[,c("genre","classage", "rich", "educ", "date", "posgd")], textsize=5)
+```
+
+## Taux d'inertie (pour annexe)
+
+```{r}
+library(xtable)
+inertia_rates_ISSP <- modif.rate(mca_ISSP)
+
+tab_inertia_raw_ISSP <- xtable(inertia_rates_ISSP$raw,caption=c("Taux d'inertie bruts (ACM ISSP)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_inertia_raw_ISSP",
+  comment           = FALSE)
+
+tab_inertia_cor_ISSP <- xtable(inertia_rates_ISSP$modif,caption=c("Taux d'inertie corrigés de Benzécri (ACM ISSP)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_inertia_cor_ISSP",
+  comment           = FALSE)
+
+```
+
+## Rapport de corrélation (pour annexe)
+
+```{r}
+eta2 <- dimeta2(mca_ISSP, ISSP_ACM_final[,c("genre","classage", "rich", "educ", "posgd")])
+
+tab_rapport_corr_ISSP <- xtable(eta2,caption=c("Rapports de corrélation entre les variables supplémentaires et les axes (ACM ISSP)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_rapport_corr_ISSP",
+  comment           = FALSE)
+
+```
+
+## Croisements de variables
+
+```{r}
+ACM_ISSP_classagexposgd <- ggadd_interaction(vcloud, mca_ISSP, ISSP_ACM_final$posgd, ISSP_ACM_final$classage, legend = "none", textsize = 5)
+ACM_ISSP_classagexrich <- ggadd_interaction(vcloud, mca_ISSP, ISSP_ACM_final$classage, ISSP_ACM_final$rich, legend = "none", textsize = 5)
+```
+
+## Bootstraps
+
+```{r}
+bootstrap_ACM_ISSP_var_act <- ggbootvalid_variables(mca_ISSP, type = "total1", K = 30) + theme(legend.position = "none")
+bootstrap_ACM_ISSP_var_sup1 <-  ggbootvalid_supvars(mca_ISSP, vars=ISSP_ACM_final[,7:9], axes=c(1,2), K=30,ellipse = "norm", level = 0.95,
+                    col = NULL, active = TRUE, legend = "right")
+bootstrap_ACM_ISSP_var_sup2 <-  ggbootvalid_supvars(mca_ISSP, vars=ISSP_ACM_final[,11:12], axes=c(1,2), K=30,ellipse = "norm", level = 0.95,
+                    col = NULL, active = TRUE, legend = "right")
+```
+
+# CAH
+
+```{r}
+icloud <- ggcloud_indiv(mca_ISSP, col = "lightgrey")
+
+d <- dist(mca_ISSP$ind$coord[, c(1,2)])
+hca <- hclust(d, "ward.D2")
+cluster <- factor(cutree(hca, 4))
+ggadd_chulls(icloud, mca_ISSP, cluster)
+```
+
+# Régressions logistiques
+
+## Recodage des données
+
+```{r}
+ISSPG_reg <- ISSPG %>% select(-dipl_1996, -dipl_2006, -dipl_2016) %>% 
+  mutate(genre = factor(genre, 
+                        levels = c("2", "1"),
+                        labels = c("Femme", "Homme")),
+  govprovjobs = factor(govprovjobs,
+                                levels = c("1","2","3","4","8", "9"),
+                                labels = c("Très favorable", "Autre", "Autre", "Autre", "Autre", "Autre")),
+  govcontrolprices = factor(govcontrolprices,
+                                   levels = c("1","2","3","4","8", "9"),
+                                   labels = c("Très favorable", "Autre", "Autre", "Autre", "Autre", "Autre")),
+  govdimbusinessreg = factor(govdimbusinessreg,
+                                   levels = c("1","2","3","4","5", "8", "9"),
+                                   labels = c("Très favorable", "Autre", "Autre", "Autre", "Autre", "Autre", "Autre")),
+  healthspend = factor(healthspend,
+                                   levels = c("1","2","3","4","5","8", "9"),
+                                   labels = c("Dépenser bcp plus", "Autre","Autre", "Autre", "Autre",  "Autre", "Autre")),
+  educspend = factor(educspend,
+                                   levels = c("1","2","3","4","5","8", "9"),
+                                   labels = c("Dépenser bcp plus", "Autre","Autre", "Autre", "Autre", "Autre", "Autre")),
+  taxonrich = factor(taxonrich,
+                            levels = c("1","2","3","4","5","8", "9"),
+                            labels = c("Autre", "Autre", "Autre", "Autre","Bcp trop faibles","Autre", "Autre")),
+  rich = factor(rich, 
+                levels = c("1", "2", "3", "4", "5"),
+                labels= c("1ere quinte", "2eme quinte", "3eme quinte", "4eme quinte", "5eme quinte")),
+  posgd = factor(posgd,
+                 levels = c("1","2","3","4","5","6","7","8","9","10"),
+                 labels = c("gauche", "gauche", "centre gauche", "centre gauche", "centre", "centre droit", "centre droit", "droite", "droite","droite")))
+
+ISSPG_reg <- ISSPG_reg %>% mutate(govprovjobs = fct_relevel(govprovjobs, "Autre"),
+                                  govcontrolprices = fct_relevel(govcontrolprices, "Autre"),
+                                  govdimbusinessreg = fct_relevel(govdimbusinessreg, "Autre"),
+                                  healthspend = fct_relevel(healthspend, "Autre"),
+                                  educspend = fct_relevel(educspend, "Autre"),
+                                  taxonrich = fct_relevel(taxonrich, "Autre"))
+
+
+
+ISSPG_reg$educ<- case_when(ISSPG_reg$riditeduc<20~"1ere quinte",
+                             ISSPG_reg$riditeduc<40~"2eme quinte",
+                             ISSPG_reg$riditeduc<60~"3eme quinte",
+                             ISSPG_reg$riditeduc<80~"4eme quinte",
+                             ISSPG_reg$riditeduc>=80~"5eme quinte")
+
+ISSPG_reg = mutate(ISSPG_reg, educ = factor(ISSPG_reg$educ),
+                   educ = fct_relevel(educ, c("1ere quinte", "2eme quinte", "3eme quinte","4eme quinte", "5eme quinte")))
+
+ISSPG_reg = mutate(ISSPG_reg, posgd = factor(ISSPG_reg$posgd),
+                   posgd = fct_relevel(posgd, c("gauche", "centre gauche", "centre","centre droit", "droite")))
+
+ISSPG_reg$classage <- case_when(ISSPG_reg$age<25 ~"18-24 ans",
+                                ISSPG_reg$age<44~"25-44 ans",
+                                ISSPG_reg$age<65~"45-64 ans",
+                                ISSPG_reg$age>64~"65 ans et plus")
+ISSPG_reg = mutate(ISSPG_reg, classage = factor(ISSPG_reg$classage),
+                   classage = fct_relevel(classage, c("45-64 ans", "18-24 ans", "25-44 ans","65 ans et plus")))
+
+ISSPG_reg$educ <- as_factor(ISSPG_reg$educ)
+
+
+library(labelled)
+ISSPG_reg <- ISSPG_reg %>% set_variable_labels(
+  genre = "Genre",
+  classage = "Groupe d'âges",
+  educ = "Niveau d'études",
+  posgd = "Positionnement gauche-droite",
+  rich = "Niveau de revenu"
+  )
+```
+
+## Réalisation des régressions
+
+### GPU
+
+```{r}
+library(gtsummary)
+theme_gtsummary_language("fr", decimal.mark = ",", big.mark = " ")
+guideR::theme_gtsummary_bold_labels()
+guideR::theme_gtsummary_prop_n()
+
+log_govprovjobs <- glm(
+  govprovjobs ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_govprovjobs <- log_govprovjobs |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+
+```
+
+### Contrôle des prix
+
+```{r}
+library(gtsummary)
+library(stargazer)
+log_govcontrolprices <- glm(
+  govcontrolprices ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_govcontrolprices <- log_govcontrolprices |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### Déréglementation
+
+```{r}
+log_govdimbusinessreg <- glm(
+  govdimbusinessreg ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_govdimbusinessreg <- log_govdimbusinessreg |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### Dépenses de santé
+
+```{r}
+log_healthspend <- glm(
+  healthspend ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_healthspend <- log_healthspend |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### Dépenses d'éducation
+
+```{r}
+log_educspend <- glm(
+  educspend ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_educspend <- log_educspend |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### Taxation des revenus élevés
+
+```{r}
+log_taxonrich <- glm(
+  taxonrich ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = ISSPG_reg
+)
+
+tablog_taxonrich <- log_taxonrich |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+## Réalisation des graphiques en forêt et des tableaux logit
+
+### Paramètres généraux et chargement des paquets
+
+```{r}
+library(modelsummary)
+library(ggstats)
+library(gtsummary)
+
+models_list <- list(
+  "GPU" = log_govprovjobs,
+  "price control" = log_govcontrolprices,
+  "dérégulation" = log_govdimbusinessreg,
+  "santé" = log_healthspend,
+  "éducation" = log_educspend)
+
+
+p <- ggstats::ggcoef_compare(models_list, exponentiate = TRUE,add_reference_rows = FALSE, variable_labels = list(genre = "Genre", classage = "Groupes d'âges", educ = "Niveau d'études", posgd = "Positionnement gauche-droite", rich = "Niveau de revenu"),  intercept = FALSE)
+```
+
+### Redistribution
+
+```{r}
+graph_log_red <- ggstats::ggcoef_compare(list("taxer les riches" = log_taxonrich, "augmenter RSA" = log_RSA, "agir + pour les + démunis" = log_démunis), exponentiate = TRUE,add_reference_rows = FALSE, variable_labels = list(genre = "Genre", classage = "Groupes d'âges", educ = "Niveau d'études", posgd = "Positionnement pol.", rich = "Niveau de revenu"),  intercept = FALSE, point_size = 1)
+
+logit_tblr_red <- tbl_merge(
+  tbls = list(
+    tablog_taxonrich,
+    tablog_RSA,
+    tablog_démunis
+  ),
+  tab_spanner = c("**taxonrich bcp trop faib.**", "**RSA aug.**", "**+ démunis faire +**")  # titres des colonnes
+) |>
+  as_kable_extra(format = "latex", booktabs = TRUE, addtl_fmt = FALSE)
+```
+
+### Prédistribution *pre-market*
+
+```{r}
+graph_log_pred_premarket <- ggstats::ggcoef_compare(list("augmenter dépenses éducation" = log_educspend, "augemnter dépenses santé" = log_healthspend), exponentiate = TRUE,add_reference_rows = FALSE, variable_labels = list(genre = "Genre", classage = "Groupes d'âges", educ = "Niveau d'études", posgd = "Positionnement pol.", rich = "Niveau de revenu"),  intercept = FALSE, point_size = 1)
+
+logit_tblr_premarket <- tbl_merge(
+  tbls = list(
+    tablog_healthspend,
+    tablog_educspend
+  ),
+  tab_spanner = c("**Dépenser bcp + santé**", "**Dépenser bcp + éducation**")  # titres des colonnes
+) |>
+  as_kable_extra(format = "latex", booktabs = TRUE, addtl_fmt = FALSE)
+```
+
+### Prédistribution salariale
+
+```{r}
+graph_log_pred_salariale <- ggstats::ggcoef_compare(list("Augmenter le SMIC" = log_SMIC, "Paygap" = log_paygap, "Interdiction rémunérations > 10K euros" = log_max10K), exponentiate = TRUE,add_reference_rows = FALSE, variable_labels = list(genre = "Genre", classage = "Groupes d'âges", educ = "Niveau d'études", posgd = "Positionnement pol.", rich = "Niveau de revenu"),  intercept = FALSE, point_size = 1)
+
+logit_tblr_predsal <- tbl_merge(
+  tbls = list(
+    tablog_SMIC,
+    tablog_paygap,
+    tablog_max10K
+  ),
+  tab_spanner = c("**SMIC augmenter**", "**Paygap oui**", "**Max10K oui**")  # titres des colonnes
+) |>
+  as_kable_extra(format = "latex", booktabs = TRUE, addtl_fmt = FALSE)
+```
+
+### Prédistribution réglementaire
+
+```{r}
+graph_log_pred_autres <- ggstats::ggcoef_compare(list("GPU" = log_govprovjobs, "Contrôle des prix" = log_govcontrolprices, "Déréglementer" = log_govdimbusinessreg), exponentiate = TRUE,add_reference_rows = FALSE, variable_labels = list(genre = "Genre", classage = "Groupes d'âges", educ = "Niveau d'études", posgd = "Positionnement pol.", rich = "Niveau de revenu"),  intercept = FALSE, point_size = 1)
+
+logit_tblr_predreg <- tbl_merge(
+  tbls = list(
+    tablog_govprovjobs,
+    tablog_govcontrolprices,
+    tablog_govdimbusinessreg
+  ),
+  tab_spanner = c("**GPU**", "**Contrôle des prix**", "**Déréglementation**")  # titres des colonnes
+) |>
+  as_kable_extra(format = "latex", booktabs = TRUE, addtl_fmt = FALSE)
+```
+
+## Évolution des coefficients de la variable éducation
+
+## Régressions linéaires
+
+### Recodage des variables
+
+```{r}
+library(questionr)
+ISSPb <- ISSPG_clair 
+ISSPb$govprovjobs <- ISSPb$govprovjobs |>
+  fct_recode(
+    "1" = "Tout à fait",
+    "0.5" = "Probablement",
+    "-0.5" = "Probablement pas",
+    "-1" = "Pas du tout",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+#irec(ISSPb, govprovjobs)
+
+
+ISSPb$govcontrolprices <- ISSPb$govcontrolprices |>
+  fct_recode(
+    "1" = "Tout à fait",
+    "0.5" = "Probablement",
+    "-0.5" = "Probablement pas",
+    "-1" = "Pas du tout",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+
+
+## Recoding ISSPb$healthspend into ISSPb$healthspend_rec
+ISSPb$healthspend <- ISSPb$healthspend |>
+  fct_recode(
+    "1" = "Dépenser beaucoup plus",
+    "1" = "Dépenser plus",
+    "0" = "Maintenir dépenses actuelles",
+    "-1" = "Dépenser moins",
+    "-1" = "Dépenser beaucoup moins",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+## Recoding ISSPb$educspend into ISSPb$educspend_rec
+ISSPb$educspend <- ISSPb$educspend |>
+  fct_recode(
+    "1" = "Dépenser beaucoup plus",
+    "1" = "Dépenser plus",
+    "0" = "Maintenir dépenses actuelles",
+    "-1" = "Dépenser moins",
+    "-1" = "Dépenser beaucoup moins",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+## Recoding ISSPb$taxonrich into ISSPb$taxrichmore
+ISSPb$taxonrich <- ISSPb$taxonrich |>
+  fct_recode(
+    "-1" = "Beaucoup trop élevés",
+    "-1" = "Trop élevés",
+    "0" = "Comme il faut",
+    "1" = "Trop faibles",
+    "1" = "Beaucoup trop faibles",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+ISSPb$govdimbusinessreg <- ISSPb$govdimbusinessreg |>
+  fct_recode(
+    "1" = "Très favorable",
+    "1" = "Assez favorable",
+    "0" = "Ni pour ni contre",
+    "-1" = "Assez défavorable",
+    "-1" = "Très défavorable",
+    NULL = "Ne peut pas dire"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+
+ISSPb$educ <- ISSPG_ACM$educ |>
+  fct_recode(
+    "3" = "q3e",
+    "1" = "q1e",
+    "5" = "q5e",
+    "2" = "q2e",
+    "4" = "q4e"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+```
+
+### Régressions linéaires données DREES
+
+```{r}
+variables <- c("SMIC", "RSA", "max10K", "paygap")   
+dates <- c(1996:2024)     
+df <- data.frame(matrix(NA, nrow = length(dates), ncol = length(variables)))
+rownames(df) <- dates
+colnames(df) <- variables
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- DREESb[DREESb$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglin <- lm(as.formula(paste(var, " ~ educ+age+rich")), data=DREESb[DREESb$date==i,], na.action=na.omit)
+      #print(coef(reglin)["educ"])
+           df[as.character(i), var] <- coef(reglin)["educ"]}}
+}
+```
+
+### Régressions linéaires données ISSP
+
+```{r}
+variables <- c("govcontrolprices", "govprovjobs", "govdimbusinessreg", "taxonrich", "educspend", "healthspend")   
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- ISSPb[ISSPb$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglin <- lm(as.formula(paste(var, "~ educ+age+rich+posgd")), data=ISSPb[ISSPb$date==i,], na.action=na.omit)
+      #print(coef(reglin)["educ"])
+           df[as.character(i), var] <- coef(reglin)["educ"]}}
+}
+```
+
+### Graphique
+
+```{r}
+library(tidyr)
+library(dplyr)
+
+df_long <- df %>%
+  mutate(annee = rownames(.)) %>%
+  pivot_longer(-annee, names_to = "variable", values_to = "valeur")
+
+graph_reglin_coef <- ggplot(df_long[!is.na(df_long$valeur),], aes(x = as.numeric(annee), y = valeur, color = variable)) +
+  geom_line() +
+  geom_point() +
+  labs(color = "Questions") +
+  xlab("Années") + ylab("Coefficient de la variable niveau d'éducation") +
+  geom_hline(yintercept=0, linetype='dashed', linewidth=0.3) +
+  theme_classic() + theme(legend.position = "bottom")
+```
+
+## Régressions logistiques
+
+### Régressions DREES
+
+```{r}
+variables <- c("SMIC", "RSA", "max10K", "paygap")   
+dates <- c(1996:2024)     
+df_log <- data.frame(matrix(NA, nrow = length(dates), ncol = length(variables)))
+rownames(df_log) <- dates
+colnames(df_log) <- variables
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- DREES_reg[DREES_reg$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglog <- glm(as.formula(paste(var, " ~ educ+classage+rich")), family=binomial, data=DREES_reg[DREES_reg$date==i,], na.action=na.omit)
+      print(coef(reglog)["educ5eme quinte"])
+           df_log[as.character(i), var] <- exp(coef(reglog)["educ5eme quinte"])}}
+}
+```
+
+### Régressions ISSP
+
+```{r}
+variables <- c("govcontrolprices", "govprovjobs", "govdimbusinessreg", "taxonrich", "educspend", "healthspend")   
+
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- ISSPG_reg[ISSPG_reg$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglog <- glm(as.formula(paste(var, "~ educ+classage+rich")), family=binomial, data=ISSPG_reg[ISSPG_reg$date==i,], na.action=na.omit)
+      #print(coef(reglog)["educ5eme quinte"])
+           df_log[as.character(i), var] <- exp(coef(reglog)["educ5eme quinte"])}}
+}
+```
+
+### Graphique
+
+```{r}
+library(tidyr)
+library(dplyr)
+library(forcats)
+
+df_log_long <- df_log %>%
+  mutate(annee = rownames(.)) %>%
+  pivot_longer(-annee, names_to = "variable", values_to = "valeur") %>% 
+  mutate(variable=factor(variable),
+         variable=fct_relevel(variable,"govcontrolprices", "govdimbusinessreg", "healthspend", "educspend", "max10K", "paygap", "govprovjobs", "SMIC", "taxonrich", "RSA"))
+
+graph_reglog_coef <- ggplot(df_log_long[!is.na(df_log_long$valeur),], aes(x = as.numeric(annee), y = valeur, color = variable)) +
+  geom_line(data = df_log_long[!is.na(df_log_long$valeur),] %>% filter(!(variable%in%c("max10K", "RSA", "SMIC", "paygap"))), size=1)+
+  geom_smooth(method="loess", span=0.5, se=TRUE, na.rm=T) +  # span contrôle le "degré d’aplanissement"
+  geom_point() +
+  geom_hline(yintercept=1, linetype='dashed', linewidth=0.3) +
+  labs(color = "Questions") +
+  xlab("Années") + ylab("Coefficient de la variable niveau d'éducation") +
+  theme_classic() + theme(legend.position = "bottom") + 
+  scale_color_manual(values = c(
+    "govcontrolprices" = "#A6CEE3",
+    "govdimbusinessreg" = "#1F78B4",
+    "healthspend" = "#B2DF8A",
+    "educspend"="#33A02C",
+    "govprovjobs"="#FB9A99",
+    "taxonrich"="#6A3D9A",
+    "max10K"="#FDBF6F",
+    "paygap"="#FF7F00",
+    "SMIC"="#E31A1C",
+    "RSA"="#CAB2D6"
+  ))
+```
+
+## Régressions linéaire codage binaire
+
+### Recodage des variables
+
+```{r}
+DREES_reglin <- DREES_reg
+DREES_reglin$paygap <- fct_recode(DREES_reglin$paygap, "1" = "oui",
+"0" = "non") %>% as.character %>% as.numeric
+DREES_reglin$max10K <- fct_recode(DREES_reglin$max10K, "1" = "oui",
+  "0" = "non") %>% as.character %>% as.numeric
+DREES_reglin$SMIC <- fct_recode(DREES_reglin$SMIC, "1" = "augmenter", "0"="autre")%>% as.character %>% as.numeric
+DREES_reglin$RSA <- fct_recode(DREES_reglin$RSA, "1" = "augmenter", "0"="autre") %>% as.character %>% as.numeric
+
+DREES_reglin$educ <- DREES_reglin$educ |>
+  fct_recode(
+    "3" = "3eme quinte",
+    "1" = "1ere quinte",
+    "5" = "5eme quinte",
+    "2" = "2eme quinte",
+    "4" = "4eme quinte"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+DREES_reglin$rich <- DREES_reglin$rich |>
+  fct_recode(
+    "3" = "3eme quinte",
+    "1" = "1ere quinte",
+    "5" = "5eme quinte",
+    "2" = "2eme quinte",
+    "4" = "4eme quinte"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+ISSPG_reglin <- ISSPG_reg
+ISSPG_reglin$govcontrolprices <- fct_recode(ISSPG_reglin$govcontrolprices, "1" = "Très favorable", "0" = "Autre") %>% as.character %>% as.numeric
+ISSPG_reglin$govdimbusinessreg <- fct_recode(ISSPG_reglin$govdimbusinessreg, "1" = "Très favorable", "0" = "Autre") %>% as.character %>% as.numeric
+ISSPG_reglin$govprovjobs <- fct_recode(ISSPG_reglin$govprovjobs, "1" = "Très favorable", "0" = "Autre") %>% as.character %>% as.numeric
+ISSPG_reglin$healthspend <- fct_recode(ISSPG_reglin$healthspend, "1" = "Dépenser bcp plus", "0" = "Autre") %>% as.character %>% as.numeric
+ISSPG_reglin$educspend <- fct_recode(ISSPG_reglin$educspend, "1" = "Dépenser bcp plus", "0" = "Autre")%>% as.character %>% as.numeric
+ISSPG_reglin$taxonrich <- fct_recode(ISSPG_reglin$taxonrich, "1" = "Bcp trop faibles", "0" = "Autre") %>% as.character %>% as.numeric
+
+ISSPG_reglin$educ <- ISSPG_reglin$educ |>
+  fct_recode(
+    "3" = "3eme quinte",
+    "1" = "1ere quinte",
+    "5" = "5eme quinte",
+    "2" = "2eme quinte",
+    "4" = "4eme quinte"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+ISSPG_reglin$rich <- ISSPG_reglin$rich |>
+  fct_recode(
+    "3" = "3eme quinte",
+    "1" = "1ere quinte",
+    "5" = "5eme quinte",
+    "2" = "2eme quinte",
+    "4" = "4eme quinte"
+  ) |>
+  as.character() |>
+  as.numeric()
+
+ISSPG_reglin$posgd <- ISSPG_reglin$posgd |>
+  fct_recode(
+    "3" = "centre",
+    "1" = "gauche",
+    "5" = "droite",
+    "2" = "centre gauche",
+    "4" = "centre droit"
+  ) |>
+  as.character() |>
+  as.numeric()
+```
+
+### Régressions linéaires données DREES
+
+```{r}
+variables <- c("SMIC", "RSA", "max10K", "paygap")   
+dates <- c(1996:2024)     
+df <- data.frame(matrix(NA, nrow = length(dates), ncol = length(variables)))
+rownames(df) <- dates
+colnames(df) <- variables
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- DREES_reglin[DREES_reglin$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglin <- lm(as.formula(paste(var, " ~ educ+age+rich")), data=DREES_reglin[DREES_reglin$date==i,], na.action=na.omit)
+      print(coef(reglin)["educ"])
+           df[as.character(i), var] <- coef(reglin)["educ"]}}
+}
+
+
+```
+
+### Régressions linéaires données ISSP
+
+```{r}
+variables <- c("govcontrolprices", "govprovjobs", "govdimbusinessreg", "taxonrich", "educspend", "healthspend")   
+
+for (var in variables) {
+  for (i in dates){
+    subset_vals <- ISSPG_reglin[ISSPG_reglin$date == as.character(i), var]
+    if (sum(!is.na(subset_vals)) == 0) {}
+      else {reglin <- lm(as.formula(paste(var, "~ educ+age+rich")), data=ISSPG_reglin[ISSPG_reglin$date==i,], na.action=na.omit)
+      print(coef(reglin)["educ"])
+           df[as.character(i), var] <- coef(reglin)["educ"]}}
+}
+```
+
+### Graphique
+
+```{r}
+library(tidyr)
+library(dplyr)
+
+df_long <- df %>%
+  mutate(annee = rownames(.)) %>%
+  pivot_longer(-annee, names_to = "variable", values_to = "valeur")
+
+graph_reglinrec_coef <- ggplot(df_long[!is.na(df_long$valeur),], aes(x = as.numeric(annee), y = valeur, color = variable)) +
+  geom_line() +
+  geom_point() +
+  labs(color = "Questions") +
+  xlab("Années") + ylab("Coefficient de la variable niveau d'éducation") +
+  geom_hline(yintercept=0, linetype='dashed', linewidth=0.3) +
+  theme_classic() + theme(legend.position = "bottom")
+graph_reglin_coef
+```

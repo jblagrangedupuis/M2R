@@ -1,0 +1,897 @@
+---
+title: "Exploration DREES"
+format: html
+editor: visual
+editor_options:
+  chunk_output_type: console
+---
+
+# Préparation des données
+
+## Import de la base de données DREES
+
+```{r}
+#| label: packages
+#| include: false
+library(haven)
+library(tidyverse)
+
+DREES <- read_delim("DREES.csv", delim = ";", escape_double = FALSE, trim_ws = TRUE) 
+```
+
+## Sélection et recodage (catégoriel) des variables
+
+### Variables d'intérêt
+
+```{r}
+DREES_ACM <- DREES %>% select(max10K = in14_2, paygap = in14_3, SMIC = pe12, RSA = pe09, démunis = cs18, age = sdage, activité = sdstat, pcs = sdpcs10, contrat = sdstatemp, enfants = sdnbenf, syndiqué = sdassynd_1, revenusmensuels = sdrevtr, pospol = sdpoltr,  genre = sdsexe, dipl = sddipl_det, sit = sdsitua, posgd = sdpol, FRjuste = in01, interÉtat = og07, cotis = ps02, date = annee, revinput = sdrevcl_imput, prop = lo01_det)
+
+DREES_ACM$SMIC <- case_when(DREES_ACM$SMIC==1~"aug",
+                              DREES_ACM$SMIC==2~"dim",
+                            DREES_ACM$SMIC==3~"telquel")
+table(DREES_ACM$SMIC)
+
+
+DREES_ACM$max10K <- case_when(DREES_ACM$max10K==1~"oui",
+                              DREES_ACM$max10K==2~"non")
+table(DREES_ACM$max10K)
+
+DREES_ACM$paygap <- case_when(DREES_ACM$paygap==1~"oui",
+                              DREES_ACM$paygap==2~"non")
+table(DREES_ACM$paygap)
+
+DREES_ACM$interÉtat <- case_when(DREES_ACM$interÉtat==1~"moins",
+                                 DREES_ACM$interÉtat==2~"suff.",
+                              DREES_ACM$interÉtat==3~"plus")
+table(DREES_ACM$interÉtat)
+
+DREES_ACM$RSA <- case_when(DREES_ACM$RSA==1~"aug",
+                              DREES_ACM$RSA==2~"dim",
+                           DREES_ACM$RSA==3~"telquel")
+table(DREES_ACM$RSA)
+
+DREES_ACM$démunis <- case_when(DREES_ACM$démunis==1~"faire-",
+                               DREES_ACM$démunis==2~"fairetq",
+                              DREES_ACM$démunis==3~"faire+")
+table(DREES_ACM$démunis)
+
+DREES_ACM$FRjuste <- case_when(DREES_ACM$FRjuste==1~"oui",
+                              DREES_ACM$FRjuste==2~"non")
+table(DREES_ACM$FRjuste)
+
+DREES_ACM$cotis <- case_when(DREES_ACM$cotis==1~"aug",
+                              DREES_ACM$cotis==2~"dim",
+                             DREES_ACM$cotis==3~"telquel")
+table(DREES_ACM$cotis)
+
+DREES_ACM$prop <- case_when(DREES_ACM$prop=="1"~"oui",
+                           DREES_ACM$prop<6~"non")
+```
+
+### Variables supplémentaires
+
+```{r}
+DREES_ACM$genre <- case_when(DREES_ACM$genre==1~"homme",
+                              DREES_ACM$genre==2~"femme")
+table(DREES_ACM$genre)
+DREES_ACM$genre <- factor(DREES_ACM$genre)
+
+DREES_ACM$sit <- case_when(DREES_ACM$sit==1~"temps plein",
+                           DREES_ACM$sit==2~"temps partiel",
+                           DREES_ACM$sit==3~"intermittence",
+                           DREES_ACM$sit==4~"recherche emploi",
+                           DREES_ACM$sit==5~"études",
+                           DREES_ACM$sit==6~"retraite",
+                           DREES_ACM$sit==7~"sans activité",
+                           DREES_ACM$sit==8~"sans activité")
+table(DREES_ACM$sit)
+
+DREES_ACM$activité <- case_when(DREES_ACM$activité==1~"sect. privé",
+                           DREES_ACM$activité==2~"sect. pub.",
+                           DREES_ACM$activité==3~"ind.",
+                           DREES_ACM$activité==4~"employ.",
+                           DREES_ACM$activité==5~"recherche emploi",
+                           DREES_ACM$activité==6~"études",
+                           DREES_ACM$activité==7~"études",
+                           DREES_ACM$activité==8~"foyer")
+table(DREES_ACM$activité)
+
+DREES_ACM$pcs <- case_when(DREES_ACM$pcs==1~"agri",
+                           DREES_ACM$pcs==2~"art./commer.",
+                           DREES_ACM$pcs==3~"CPIS",
+                           DREES_ACM$pcs==4~"prof. inter.",
+                           DREES_ACM$pcs==5~"employé·e",
+                           DREES_ACM$pcs==6~"ouvr.",
+                           DREES_ACM$pcs==7~"chôm.",
+                           DREES_ACM$pcs==8~"retrait.",
+                           DREES_ACM$pcs==9~"foyer")
+table(DREES_ACM$pcs)
+
+DREES_ACM$contrat <- case_when(DREES_ACM$contrat==1~"CDI",
+                           DREES_ACM$contrat==2~"CDD",
+                           DREES_ACM$contrat==3~"Intérim",
+                           DREES_ACM$contrat==4~"aucun")
+table(DREES_ACM$contrat)
+
+DREES_ACM$enfants <- case_when(DREES_ACM$enfants>0~"oui",
+                           DREES_ACM$enfants==0~"non")
+table(DREES_ACM$enfants)
+
+DREES_ACM$syndiqué <- case_when(DREES_ACM$syndiqué==1~"oui",
+                           DREES_ACM$syndiqué==2~"non")
+table(DREES_ACM$syndiqué)
+
+
+DREES_ACM$revenusmensuels <- case_when(DREES_ACM$revenusmensuels==1~"<1000 €",
+                           DREES_ACM$revenusmensuels==2~"1000-1400 €",
+                           DREES_ACM$revenusmensuels==3~"1400-1900 €",
+                           DREES_ACM$revenusmensuels==4~"1900-2400 €",
+                           DREES_ACM$revenusmensuels==5~"2400-3800 €",
+                           DREES_ACM$revenusmensuels==6~"3800-5300 €",
+                           DREES_ACM$revenusmensuels==7~">5300 €")
+table(DREES_ACM$revenusmensuels)
+DREES_ACM$revenusmensuels <- factor(DREES_ACM$revenusmensuels)
+
+
+DREES_ACM$dipl <- case_when(DREES_ACM$dipl==1~"sans",
+                           DREES_ACM$dipl==2~"CEP.",
+                           DREES_ACM$dipl==3~"brevet",
+                           DREES_ACM$dipl==4~"CAP/BEP",
+                           DREES_ACM$dipl==5~"bac pro",
+                           DREES_ACM$dipl==6~"bac techno",
+                           DREES_ACM$dipl==7~"bac gén.",
+                           DREES_ACM$dipl==8~"bac+2",
+                           DREES_ACM$dipl==9~">bac+2")
+table(DREES_ACM$dipl)
+DREES_ACM$dipl <- factor(DREES_ACM$dipl)
+
+DREES_ACM$posgd <- case_when(DREES_ACM$posgd==1~"gauche",
+                           DREES_ACM$posgd==2~"gauche",
+                           DREES_ACM$posgd==3~"gauche",
+                           DREES_ACM$posgd==4~"centre gauche",
+                           DREES_ACM$posgd==5~"centre gauche",
+                           DREES_ACM$posgd==6~"centre",
+                           DREES_ACM$posgd==7~"centre droit",
+                           DREES_ACM$posgd==8~"centre droit",
+                           DREES_ACM$posgd==9~"droite",
+                           DREES_ACM$posgd==10~"droite",
+                           DREES_ACM$posgd==11~"droite",
+                           DREES_ACM$posgd==13~"refus")
+table(DREES_ACM$posgd)
+
+DREES_ACM$pospol <- case_when(DREES_ACM$pospol==1~"ext. gauche",
+                           DREES_ACM$pospol==2~"gauche modérée",
+                           DREES_ACM$pospol==3~"centre",
+                           DREES_ACM$pospol==4~"droite modérée",
+                           DREES_ACM$pospol==5~"ext. droite")
+table(DREES_ACM$pospol)
+
+DREES_ACM$classage <- case_when(DREES_ACM$age<25 ~"18-24",
+                                DREES_ACM$age<45~"25-44",
+                                DREES_ACM$age<65~"45-64",
+                                DREES_ACM$age>64~"65etplus")
+DREES_ACM$classage <- factor(DREES_ACM$classage)
+```
+
+### Transformations en quintiles pour éducation et revenu
+
+```{r}
+library(forcats)
+library(tidyverse)
+
+DREES_ACM <- DREES_ACM %>%
+    mutate(dipl = as_factor(dipl),
+          dipl = fct_collapse(dipl,"bac" = c("bac gén.", "bac techno", "bac pro")),
+         dipl = fct_relevel(dipl, c("sans", "CEP.", "brevet", "CAP/BEP", "bac", "bac+2", ">bac+2")))
+
+
+ridit_par_annee <- DREES_ACM %>%
+  mutate(dipl = as_factor(dipl),
+         dipl = fct_relevel(dipl, c("sans", "CEP.", "brevet", "CAP/BEP","bac", "bac+2", ">bac+2"))) %>%
+  drop_na(dipl) %>%
+  group_by(date, dipl) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(date) %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         ridit       = cumfreqprev + 0.5 * freq) %>%
+  select(date, dipl, ridit)
+
+DREES_ACM <- DREES_ACM %>%
+  mutate(dipl = as_factor(dipl),
+         dipl = fct_relevel(dipl, c("sans", "CEP.", "brevet", "CAP/BEP", "bac", "bac+2", ">bac+2"))) %>%
+  left_join(ridit_par_annee, by = c("date", "dipl")) %>%
+  rename(riditeduc = ridit)
+
+DREES_ACM$educ<- case_when(DREES_ACM$riditeduc<20~"q1e",
+                             DREES_ACM$riditeduc<40~"q2e",
+                             DREES_ACM$riditeduc<60~"q3e",
+                             DREES_ACM$riditeduc<80~"q4e",
+                             DREES_ACM$riditeduc>=80~"q5e")
+
+
+DREES_ACM$educ <- factor(DREES_ACM$educ)
+datest <- DREES_ACM[DREES_ACM$date==2000,] %>% select(revenusmensuels) %>% drop_na()
+summary(datest$revenusmensuels)
+datest$catrev <- datest$revenusmensuels/nrow(datest)
+summary(datest$catrev)
+
+
+datest <- DREES_ACM[DREES_ACM$date==2024,] %>% select(revenusmensuels) %>% drop_na()
+summary(datest$revenusmensuels)
+
+DREES_ACM = mutate(DREES_ACM, quint = ntile(DREES_ACM$revinput,5))
+
+DREES_ACM$rich <- case_when(DREES_ACM$quint==1~"q1r",
+                            DREES_ACM$quint ==2~"q2r",
+                            DREES_ACM$quint ==3~"q3r",
+                            DREES_ACM$quint ==4~"q4r",
+                            DREES_ACM$quint ==5~"q5r")
+
+ridit_par_annee <- DREES_ACM %>%
+  mutate(revenusmensuels = as_factor(revenusmensuels),
+         revenusmensuels = fct_relevel(revenusmensuels, c("<1000 €", "1000-1400 €", "1400-1900 €", "1900-2400 €","2400-3800 €", "3800-5300 €", ">5300 €"))) %>%
+  drop_na(revenusmensuels) %>%
+  group_by(date, revenusmensuels) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(date) %>%
+  mutate(freq        = n / sum(n) * 100,
+         cumfreq     = cumsum(freq),
+         cumfreqprev = cumfreq - freq,
+         ridit       = cumfreqprev + 0.5 * freq) %>%
+  select(date, revenusmensuels, ridit)
+
+DREES_ACM <- DREES_ACM %>%
+  mutate(revenusmensuels = as_factor(revenusmensuels),
+         revenusmensuels = fct_relevel(revenusmensuels, c("<1000 €", "1000-1400 €", "1400-1900 €", "1900-2400 €","2400-3800 €", "3800-5300 €", ">5300 €"))) %>%
+  left_join(ridit_par_annee, by = c("date", "revenusmensuels")) %>%
+  rename(riditrev = ridit)
+
+DREES_ACM$rich2 <- case_when(DREES_ACM$riditrev<20~"q1r",
+                             DREES_ACM$riditrev<40~"q2r",
+                             DREES_ACM$riditrev<60~"q3r",
+                             DREES_ACM$riditrev<80~"q4r",
+                             DREES_ACM$riditrev>=80~"q5r")
+
+DREES_ACM$rich2 <- factor(DREES_ACM$rich2)
+DREES_ACM$activité <- factor(DREES_ACM$activité)
+DREES_ACM$sit <- factor(DREES_ACM$sit)
+DREES_ACM$pcs <- factor(DREES_ACM$pcs)
+DREES_ACM$max10K <- factor(DREES_ACM$max10K)
+DREES_ACM$paygap <- factor(DREES_ACM$paygap)
+DREES_ACM$SMIC <- factor(DREES_ACM$SMIC)
+DREES_ACM$RSA <- factor(DREES_ACM$RSA)
+DREES_ACM$démunis <- factor(DREES_ACM$démunis)
+DREES_ACM$prop <- factor(DREES_ACM$prop)
+
+
+
+DREES_ACM_1 <- DREES_ACM %>% filter(date<2016) %>% mutate(rich = rich2)
+DREES_ACM_2 <- DREES_ACM %>% filter(date>2015)
+
+DREES_ACM <- rbind(DREES_ACM_1, DREES_ACM_2)
+
+rm(DREES_ACM_1, DREES_ACM_2, ridit_par_annee)
+DREES_ACM <- DREES_ACM %>% mutate(posgd = factor(DREES_ACM$posgd, levels = c("gauche", "centre gauche", "centre", "centre droit", "droite")))
+
+#DREES_ACM[DREES_ACM$date<2016,]$rich <- DREES_ACM[DREES_ACM$date<2016,]$rich2
+```
+
+# Production des statistiques descriptives
+
+## Tableau avec effectifs et proportions
+
+```{r}
+library(dplyr)
+library(gtsummary)
+library(huxtable)
+
+DREES_ACM %>% select(paygap, genre, revenusmensuels) %>% tbl_summary() %>% add_n() %>% bold_labels() %>% as_hux_table() %>% to_latex()
+
+library(dplyr)
+library(gtsummary)
+library(kableExtra)
+opts_current$set(label = "stats_desc_DREES")
+tableau <- DREES_ACM %>% 
+  select(genre, dipl, revenusmensuels, posgd, paygap, max10K, SMIC, RSA, démunis, FRjuste, interÉtat, cotis) %>% 
+  mutate(genre = factor(genre, 
+                        levels = c("femme", "homme"), 
+                        labels = c("Femme", "Homme")),
+         dipl = factor(dipl,
+                       levels = c(">bac+2", "bac+2", "bac gén.", "bac pro", "bac techno", "brevet", "CAP/BEP", "CEP.", "sans"),
+                       labels = c("Supérieur à Bac + 2", "Bac + 2", "Baccalauréat général", "Baccalauréat professionnel", "Baccalauréat technologique", "Brevet", "CAP ou BEP", "CEP", "Sans diplôme")),
+         paygap = factor(paygap,
+                         levels = c("oui", "non"),
+                         labels = c("Oui", "Non")),
+         max10K = factor(max10K,
+                         levels = c("oui", "non"),
+                         labels = c("Oui", "Non")),
+         SMIC = factor(SMIC,
+                       levels = c("aug", "dim", "telquel"),
+                       labels = c("Il faut augmenter le SMIC", "Il faut diminuer le SMIC", "Il faut laisser le SMIC à ce niveau")),
+         RSA = factor(RSA,
+                      levels = c("aug", "dim", "telquel"),
+                      labels = c("Il faut augmenter le RSA", "Il faut diminuer le RSA", "Il faut laisser le RSA à ce niveau")),
+         démunis = factor(démunis,
+                          levels = c("faire+", "faire-", "fairetq"),
+                          labels = c("Les pouvoirs publics ne font pas assez", "Les pouvoirs publics font trop", "Les pouvoirs publics font ce qu'ils doivent")),
+         FRjuste = factor(FRjuste,
+                          levels = c("non", "oui"),
+                          labels = c("Plutôt injuste", "Plutôt juste")),
+         interÉtat = factor(interÉtat,
+                            levels = c("plus", "moins", "suff."),
+                            labels = c("Pas assez", "Trop", "Ce qu'il faut")),
+         cotis = factor(cotis,
+                        levels = c("aug", "dim", "telquel"),
+                        labels = c("Il est souhaitable que les entreprises cotisent davantage pour la protection sociale", "Il est souhaitable que les entreprises cotisent moins pour la protection sociale", "Les entreprises ne doivent ni plus, ni moins cotiser qu'actuellement")),
+         posgd = factor(posgd,
+                        levels = c("gauche", "centre gauche", "centre", "centre droit", "droite", "refus"),
+                        labels = c("Gauche (0-2)", "Centre gauche (3-4)", "Centre (5)", "Centre droit (6-7)", "Droite (8-10)", "Refus"))) %>%
+  tbl_wide_summary(statistic = c("{n}", "{p}%", "{N}"),
+                   label = list(genre = "Genre", 
+                                dipl = "Niveau de diplôme", 
+                                revenusmensuels = "Revenus mensuels",
+                                posgd = "Positionnement sur échelle gauche-droite (0 à 10)",
+                                max10K = "Pensez-vous qu'actuellement il faut interdire les rémunérations dépassant 10 000 € par mois ?",
+                                paygap = "Pensez-vous qu'actuellement il faut réglementer les écarts de salaires dans les entreprises, pour que le salaire le plus haut ne dépasse pas dix fois le montant du salaire le plus bas ?", 
+                                SMIC = "Au 1er juillet 2024, le SMIC NET était d'environ 1400 euros par mois. Avec laquelle de ces opinions êtes-vous le plus d'accord ?",
+                                RSA = "Aujourd'hui, le RSA pour une personne seule qui ne travaille pas est de 636 euros par mois. Avec laquelle de ces opinions êtes-vous le plus d'accord ?",
+                                démunis = "Estimez-vous que les pouvoirs publics font trop, font ce qu'ils doivent ou ne font pas assez pour les plus démunis ?",
+                                FRjuste = "La société française aujourd'hui, vous paraît-elle...?",
+                                interÉtat = "Pensez-vous qu'il y a trop d'intervention de l'État en matière économique et sociale, juste ce qu'il faut ou pas assez ?",
+                                cotis = "Actuellement, les entreprises cotisent pour la protection sociale. Avec laquelle des trois propositions suivantes, êtes-vous le plus d'accord ? A l'avenir ..."
+                                )) %>% 
+  bold_labels() %>% 
+  modify_header(label ~ "**Variable**") %>% 
+  as_kable_extra(format = "latex", booktabs = TRUE, longtable = TRUE, caption = "Statistiques descriptives DREES (toutes périodes confondues)") %>%
+  kable_styling(latex_options = c("repeat_header")) %>% 
+  column_spec(1, width = "9cm") %>% 
+  column_spec(2:4, width = "1.5cm")
+
+tableau_latex <- gsub(
+  pattern     = "(\\\\textbf\\{.+?\\}) &  &  & \\\\\\\\",
+  replacement = "\\\\multicolumn{4}{p{13,5cm}}{\\1} \\\\\\\\",
+  x           = tableau,
+  perl        = TRUE
+)
+```
+
+## Tableau juste pour année 2000 ( à conserver ?)
+
+```{r}
+library(dplyr)
+library(gtsummary)
+tableau <- DREES_ACM[DREES_ACM$date == 2000,] %>% select(dipl)
+tableau$dipl <- as_factor(tableau$dipl)
+
+tableau %>% tbl_wide_summary(statistic = c("{n}", "{p}%", "{N}"))
+```
+
+## Graphique avec évolution des réponses
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+df_summary <- DREES_ACM %>%
+  group_by(date) %>%
+  select(date, RSA, SMIC, paygap, max10K, démunis, interÉtat, cotis) %>%
+  summarise(rsa_aug = mean(RSA == "aug", na.rm = TRUE) * 100,
+            smic_aug = mean(SMIC =="aug", na.rm = T)*100,
+            paygap_oui = mean(paygap =="oui", na.rm=T)*100,
+            max10K_oui = mean(max10K =="oui", na.rm=T)*100,
+            interÉtat_plus = mean(interÉtat =="plus", na.rm=T)*100,
+            cotis_aug = mean(cotis =="aug", na.rm=T)*100,
+            démunis_plus = mean(démunis =="faire+", na.rm=T)*100)
+
+# Plot the evolution over time
+
+evol_DREES_desc <- ggplot(df_summary, aes(x = date)) +
+  geom_line(aes(y = rsa_aug, color = "augmenter le RSA")) +
+  geom_point(aes(y = rsa_aug, color = "augmenter le RSA")) +
+  geom_line(aes(y = smic_aug, color = "augmenter le SMIC")) +
+  geom_point(aes(y = smic_aug, color = "augmenter le SMIC")) +
+  geom_line(data = df_summary %>% filter(!is.na(paygap_oui)),
+            aes(y = paygap_oui, color = "Paygap oui")) +
+  geom_point(aes(y = paygap_oui, color = "Paygap oui")) +
+  geom_line(data = df_summary %>% filter(!is.na(max10K_oui)),
+            aes(y = max10K_oui, color = "Max 10K oui")) +
+  geom_point(aes(y = max10K_oui, color = "Max 10K oui")) +
+  geom_line(aes(y = démunis_plus, color = "Faire + pour les + démunis")) +
+  geom_point(aes(y = démunis_plus, color = "Faire + pour les + démunis")) +
+  geom_line(aes(y = interÉtat_plus, color = "Intervention État plus")) +
+  geom_point(aes(y = interÉtat_plus, color = "Intervention État plus")) +
+  geom_line(aes(y = cotis_aug, color = "Augmenter les cotisations")) +
+  geom_point(aes(y = cotis_aug, color = "Augmenter les cotisations")) +
+  # Couleurs manuelles
+  scale_color_manual(values = c(
+    "augmenter le RSA"             = "red",
+    "augmenter le SMIC"            = "blue",
+    "Paygap oui"               = "green",
+    "Max 10K oui"              = "skyblue",
+    "Faire + pour les + démunis"             = "pink",
+    "Intervention État plus"   = "purple",
+    "Augmenter les cotisations"   = "orange"
+  )) +
+  geom_hline(yintercept=50, linetype='dashed', linewidth=0.3) +
+  labs(color = "Questions") + xlab("années") + ylab("% de réponses favorables") + theme_classic()  + theme(legend.position = "bottom")
+```
+
+# Analyse des correspondances multiples
+
+## Sélection des variables et chargement des paquets
+
+```{r}
+DREES_ACM_final <- DREES_ACM %>% select(max10K, paygap, SMIC, RSA, démunis, rich, educ, genre, classage, posgd, prop) %>% mutate(rich=factor(rich,
+                                          levels = c("q5r", "q4r", "q3r", "q2r", "q1r"),
+                                          labels = c("q5r", "mid60%r", "mid60%r", "mid60%r", "q1r")))
+
+
+library(ggplot2)  # pour les graphiques
+library(GDAtools)
+library(FactoMineR)
+library(RColorBrewer)
+library(factoextra)
+library(ggrepel)
+library(explor)
+library(questionr)
+```
+
+## ACM sans le positionnement politique
+
+```{r}
+
+
+
+# ACM sans variable posgd
+
+DREES_sansposgd <- DREES_ACM_final %>% select(-posgd) %>% drop_na()
+mca_DREES_sansposgd <- speMCA(DREES_sansposgd[,1:5], excl=NULL)
+ACM_DREES_sansposgd <- ggcloud_variables(mca_DREES_sansposgd, shapes = FALSE, legend = "none", textsize = 6)
+```
+
+## ACM spéciale (test fonction de GDAtools
+
+```{r}
+junk <- c("max10K.NA", "paygap.NA", "démunis.NA", "SMIC.NA", "RSA.NA")
+
+
+DREES_ACM_speMCA <- slice_sample(DREES_ACM_final, n=20000)
+mca_DREES_spe <- speMCA(DREES_ACM_speMCA[,1:5], excl=NULL)
+ACM_DREES_spe <- ggcloud_variables(mca_DREES_spe, shapes = FALSE, legend = "none", textsize = 6)
+```
+
+## ACM Principale (variables actives et supplémentaires)
+
+```{r}
+library(ggplot2)  # pour les graphiques
+library(GDAtools)
+
+DREES_ACM_final <- DREES_ACM_final %>% drop_na()
+mca_DREES <- speMCA(DREES_ACM_final[,1:5], excl=NULL)
+#ggcloud_indiv(mca_DREES, points="all", density = "contour", hex.bin = 6)
+ACM_DREES_var_act <- ggcloud_variables(mca_DREES, shapes = FALSE, legend = "none", textsize = 6)
+#ACM_DREES_var_act
+#ggeta2_variables(mca_DREES) + ggtitle("Carré des liaisons")
+dimeta2(mca_DREES, DREES_ACM_final[,c("genre","classage", "posgd", "rich", "educ", "prop")])
+vcloud <- ggcloud_variables(mca_DREES, shapes=FALSE, col="lightgray", textsize = 6)
+ACM_DREES_var_sup <- ggadd_supvars(vcloud, mca_DREES, DREES_ACM_final[,c("genre","classage", "rich", "educ", "posgd", "prop")], textsize=5)
+#ACM_DREES_var_sup
+
+```
+
+## Taux d'inertie (pour annexe)
+
+```{r}
+library(xtable)
+inertia_rates_DREES <- modif.rate(mca_DREES)
+
+tab_inertia_raw_DREES <- xtable(inertia_rates_DREES$raw,caption=c("Taux d'inertie bruts (ACM DREES)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_inertia_raw_DREES",
+  comment           = FALSE)
+
+tab_inertia_cor_DREES <- xtable(inertia_rates_DREES$modif,caption=c("Taux d'inertie corrigés de Benzécri (ACM DREES)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_inertia_cor_DREES",
+  comment           = FALSE)
+
+```
+
+## Rapport de corrélation (pour annexe)
+
+```{r}
+eta2 <- dimeta2(mca_DREES, DREES_ACM_final[,c("genre","classage", "posgd", "rich", "educ", "prop")])
+
+tab_rapport_corr_DREES <- xtable(eta2,caption=c("Rapports de corrélation entre les variables supplémentaires et les axes (ACM DREES)"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:tab_rapport_corr_DREES",
+  comment           = FALSE)
+
+```
+
+## Croisements de variables
+
+```{r}
+ACM_DREES_educxrevenu <- ggadd_interaction(vcloud, mca_DREES, DREES_ACM_final$rich, DREES_ACM_final$educ, legend = "none", textsize = 5)
+ACM_DREES_educxposgd <- ggadd_interaction(vcloud, mca_DREES, DREES_ACM_final$posgd, DREES_ACM_final$educ, legend = "none", textsize = 5)
+```
+
+## Bootstraps
+
+```{r}
+bootstrap_ACM_DREES_var_act <- ggbootvalid_variables(mca_DREES, type = "total1", K = 30)
+bootstrap_ACM_DREES_var_sup <- ggbootvalid_supvars(mca_DREES, vars=DREES_ACM_final[,6:10], axes=c(1,2), K=30,ellipse = "norm", level = 0.95,col = NULL, active = TRUE, legend = "none")
+```
+
+# Classification ascendante hiérarchique
+
+## CAH et graphique
+
+```{r}
+icloud <- ggcloud_indiv(mca_DREES, col = "lightgrey")
+
+d <- dist(mca_DREES$ind$coord[, c(1,2)])
+hca <- hclust(d, "ward.D2")
+cluster <- factor(cutree(hca, 4))
+CAH_DREES <- ggadd_chulls(vcloud, mca_DREES, cluster)
+```
+
+## Tableau avec statistiques descriptives
+
+```{r}
+library(dplyr)
+library(xtable)
+
+# Créer le tableau récapitulatif
+tableau_clusters <- data.frame(
+  Groupe     = c("1 : Favorable à \\texttt{paygap} et à \\texttt{max10K}", "2 : Pour une augmentation du SMIC et du RSA, contre \\texttt{max10K}", "3 : Défavorable au paygap, faire - pour les plus démunis", "4 : Baisser le SMIC et le RSA, favorable au paygap"),
+  Effectif   = as.vector(table(cluster)),
+  Proportion = paste0(round(as.vector(prop.table(table(cluster))) * 100, 1), " \\%")
+)
+
+tableau_desc_ACH <- xtable(tableau_clusters,caption=c("Composition des groupes d'opinion"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:CAH_groupes",
+  comment           = FALSE)
+```
+
+## Fonction pour récupérer les pourcentages pour décrire groupes CAH
+
+```{r}
+get_pct <- function(data, var, modalite) {
+  data %>%
+    count({{ var }}) %>%
+    mutate(freq = round(n / sum(n) * 100, 1)) %>%
+    filter({{ var }} == modalite) %>%
+    pull(freq) %>%
+    paste0(., "~\\%")
+}
+
+get_pct_diff <- function(data1, data2, var, modalite) {
+  
+  get_freq <- function(data) {
+    data %>%
+      count({{ var }}) %>%
+      mutate(freq = round(n / sum(n) * 100, 1)) %>%
+      filter({{ var }} == modalite) %>%
+      pull(freq)
+  }
+  
+  diff <- round(get_freq(data1) - get_freq(data2), 1)
+  paste0(ifelse(diff > 0, "+", ""), diff)
+}
+
+
+DREES_ACM_final$groupeCAH <- cluster
+
+CAH_all <- DREES_ACM_final
+CAH_grp1 <- DREES_ACM_final %>% filter(groupeCAH==1)
+CAH_grp2 <- DREES_ACM_final %>% filter(groupeCAH==2)
+CAH_grp3 <- DREES_ACM_final %>% filter(groupeCAH==3)
+CAH_grp4 <- DREES_ACM_final %>% filter(groupeCAH==4)
+
+DREES_ACM_final %>% count(démunis) %>%
+  mutate(freq = n / sum(n)*100) %>% select(freq) 
+
+DREES_ACM_final %>% filter(groupeCAH==1) %>% count(démunis) %>%
+  mutate(freq = n / sum(n)*100)
+```
+
+## Description des catégories (catdes)
+
+```{r}
+library(FactoMineR)
+catdes_DREES <- catdes(CAH_all, num.var = 12)
+#catdes_DREES
+
+
+```
+
+### Réalisation des tableaux avec les *vtests* (1 par catégorie)
+
+```{r}
+
+catdesgrp1 <- xtable(catdes_DREES$category$'1',caption=c("Description du groupe 1 par les variables actives et supplémentaires"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:catdesgrp1",
+  comment           = FALSE)
+
+catdesgrp2 <- xtable(catdes_DREES$category$'2',caption=c("Description du groupe 2 par les variables actives et supplémentaires"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:catdesgrp2",
+  comment           = FALSE)
+
+catdesgrp3 <- xtable(catdes_DREES$category$'3',caption=c("Description du groupe 3 par les variables actives et supplémentaires"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:catdesgrp3",
+  comment           = FALSE)
+
+catdesgrp4 <- xtable(catdes_DREES$category$'4',caption=c("Description du groupe 4 par les variables actives et supplémentaires"),   floating = TRUE,
+  table.placement   = "H", booktabs = TRUE, label = "tab:catdesgrp4",
+  comment           = FALSE)
+```
+
+# Calculs stats desc annexes
+
+## positionnement gauche-droite
+
+```{r}
+DREES$sdpol <- DREES$sdpol -1
+stats_posgd_DREES <- DREES %>% subset(sdpol < 11) %>% drop_na(sdpol) %>%    summarise(
+    moyenne    = mean(sdpol),
+    mediane    = median(sdpol),
+    ecart_type = sd(sdpol),
+    q1         = quantile(sdpol, 0.25),
+    q3         = quantile(sdpol, 0.75)
+  )
+
+df_posgd_DREES <- DREES %>%
+  subset(sdpol <12) %>%  drop_na(sdpol) %>% 
+  count(sdpol) %>%
+  mutate(freq = n / sum(n) * 100)
+
+graph_posgd_DREES <- ggplot(df_posgd_DREES, aes(x = factor(sdpol), y = freq)) +
+  geom_bar(stat = "identity", fill = "steelblue", color = "white") +
+  # Pourcentages à l'intérieur des barres
+  geom_text(aes(label = paste0(round(freq, 1), "%")),
+            vjust = 1.5, color = "white", size = 3) +
+  # Ligne moyenne
+  geom_vline(xintercept = stats_posgd_DREES$moyenne + 1,
+             color = "red", linetype = "dashed", linewidth = 0.8) +
+  # Ligne médiane
+  geom_vline(xintercept = stats_posgd_DREES$mediane + 1,
+             color = "orange", linetype = "dotted", linewidth = 0.8) +
+  # Lignes Q1 et Q3
+  geom_vline(xintercept = stats_posgd_DREES$q1 + 1,
+             color = "darkgreen", linetype = "longdash", linewidth = 0.4) +
+  geom_vline(xintercept = stats_posgd_DREES$q3 + 1,
+             color = "darkgreen", linetype = "longdash", linewidth = 0.4) +
+  # Annotation des statistiques
+  annotate("text",
+           x     = stats_posgd_DREES$moyenne + 3.8,
+           y     = max(df_posgd_DREES$freq) * 0.95,
+           label = paste0("Moyenne : ",    round(stats_posgd_DREES$moyenne, 2),
+                          "\nMédiane : ",  stats_posgd_DREES$mediane,
+                          "\nÉcart-type : ", round(stats_posgd_DREES$ecart_type, 2),
+                          "\nQ1 : ",       stats_posgd_DREES$q1,
+                          "\nQ3 : ",       stats_posgd_DREES$q3),
+           hjust = 0, color = "black", size = 3.5) +
+  scale_x_discrete(labels = 0:10) +
+  labs(
+    x     = "Position (0 = très à gauche, 10 = très à droite)",
+    y     = "Fréquence (%)"
+  ) +
+  theme_classic()
+```
+
+# Régressions logistiques
+
+## Recodage des données
+
+```{r}
+DREES_reg <- DREES_ACM %>% mutate(max10K = factor(max10K,
+                                                  levels = c("non", "oui")),
+                                  paygap = factor(paygap,
+                                                  levels = c("non", "oui")),
+                                  SMIC = factor(SMIC,
+                                                levels = c("dim", "telquel", "aug"),
+                                                labels = c("autre", "autre", "augmenter")),
+                                  RSA = factor(RSA,
+                                               levels = c("dim", "telquel", "aug"),
+                                               labels= c("autre", "autre", "augmenter")),
+                                  démunis = factor(démunis, 
+                                                   levels = c("faire-", "fairetq", "faire+"), 
+                                                   labels = c("autre", "autre", "faire plus")),
+                                  educ = factor(educ, 
+                                                levels = c("q1e", "q2e", "q3e", "q4e", "q5e"),
+                                                labels = c("1ere quinte", "2eme quinte", "3eme quinte", "4eme quinte", "5eme quinte")),
+                                  rich = factor(rich, 
+                                                levels = c("q1r", "q2r", "q3r", "q4r", "q5r"),
+                                                labels= c("1ere quinte", "2eme quinte", "3eme quinte", "4eme quinte", "5eme quinte")),
+                                  posgd = factor(posgd),
+                                  posgd = fct_relevel(posgd, c("gauche", "centre gauche", "centre","centre droit", "droite")),
+                                  genre = factor(genre, 
+                                                 levels = c("femme", "homme"),
+                                                 labels = c("Femme", "Homme")),
+                                  classage = factor(classage,
+                                                    levels = c("45-64","18-24", "25-44",  "65etplus"),
+                                                    labels = c("45-64 ans","18-24 ans", "25-44 ans",  "65 ans et plus")))
+                                  
+
+library(labelled)
+DREES_reg <- DREES_reg %>% set_variable_labels(
+  genre = "Genre",
+  classage = "Groupe d'âges",
+  educ = "Niveau d'études",
+  posgd = "Positionnement gauche-droite",
+  rich = "Niveau de revenu"
+  )
+```
+
+## Réalisation des régressions
+
+### Max10K
+
+```{r}
+library(gtsummary)
+theme_gtsummary_language("fr", decimal.mark = ",", big.mark = " ")
+guideR::theme_gtsummary_bold_labels()
+guideR::theme_gtsummary_prop_n()
+
+log_max10K <- glm(
+  max10K ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = DREES_reg
+)
+
+tablog_max10K <- log_max10K |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+
+# log_max10K |> 
+#   ggstats::ggcoef_model(exponentiate = TRUE,add_reference_rows = FALSE, show_p_values = FALSE)
+```
+
+### Paygap
+
+```{r}
+log_paygap <- glm(
+  paygap ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = DREES_reg
+)
+
+tablog_paygap <- log_paygap |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+
+# log_paygap |> 
+#   ggstats::ggcoef_model(exponentiate = TRUE,add_reference_rows = FALSE, show_p_values = FALSE)
+```
+
+### SMIC
+
+```{r}
+log_SMIC <- glm(
+  SMIC ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = DREES_reg
+)
+
+tablog_SMIC <- log_SMIC |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### RSA
+
+```{r}
+
+
+log_RSA <- glm(
+  RSA ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = DREES_reg
+)
+
+tablog_RSA <- log_RSA |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+### démunis
+
+```{r}
+log_démunis <- glm(
+  démunis ~ genre + classage +educ+posgd+rich,
+  family = binomial,
+  data = DREES_reg
+)
+
+tablog_démunis <- log_démunis |> 
+  tbl_regression(intercept = TRUE, exponentiate=TRUE)  |> add_significance_stars() |> 
+  modify_column_hide(c("p.value"))
+```
+
+# Régressions linéaires
+
+## Préparation des données
+
+Transformations numérique
+
+```{r}
+DREESb <- DREES %>% 
+  select(date = annee, age = sdage, genre = sdsexe, dipl = sddipl, posgd = sdpol, max10K = in14_2, paygap = in14_3, SMIC = pe12, RSA = pe09, démunis = cs18, interÉtat = og07, FRjuste = in01, cotis = ps02, niveauvie = sdniviecl_imput)
+
+DREESb$educ <- DREES_ACM$educ
+
+DREESb <- DREESb %>% mutate(educ = factor(educ,
+                                          levels = c("q1e", "q2e", "q3e", "q4e", "q5e"),
+                                          labels = c("1", "2", "3", "4", "5")),
+                            educ = as.numeric(educ))
+
+DREESb$rich <- DREES_ACM$rich
+DREESb <- DREESb %>% mutate(rich = factor(rich,
+                                          levels = c("q1r", "q2r", "q3r", "q4r", "q5r"),
+                                          labels = c("1", "2", "3", "4", "5")),
+                            rich = as.numeric(rich))
+
+
+
+#table(DREESb$SMIC)
+DREESb$SMIC <- case_when(DREESb$SMIC==1~1,
+                         DREESb$SMIC==2~-1,
+                         DREESb$SMIC==3~0)
+
+#summary(DREESb$SMIC)
+
+#table(DREESb$max10K)
+DREESb$max10K <- case_when(DREESb$max10K == 999999999~NA,
+                           DREESb$max10K==1~1,
+                              DREESb$max10K==2~-1,
+                              DREESb$max10K==3~0)
+#summary(DREESb$max10K)
+
+#table(DREESb$paygap)
+DREESb$paygap <- case_when(DREESb$paygap==1~1,
+                              DREESb$paygap==2~-1,
+                              DREESb$paygap==3~0,
+                           DREESb$paygap==999999999~NA)
+#summary(as.factor(DREESb$paygap))
+
+#table(DREESb$interÉtat)
+DREESb$interÉtat <- case_when(DREESb$interÉtat==1~-1, #trop
+                              DREESb$interÉtat==2~0, #ce qu'il faut
+                              DREESb$interÉtat==3~1,
+                              DREESb$interÉtat==999999999~NA) #pas assez 
+#summary(DREESb$interÉtat)
+
+#table(DREESb$RSA)
+DREESb$RSA <- case_when(DREESb$RSA==1~1,
+                              DREESb$RSA==2~-1,
+                              DREESb$RSA==3~0,
+                        DREESb$RSA==999999999~NA)
+
+#summary(DREESb$RSA)
+
+#table(DREESb$démunis)
+DREESb$démunis <- case_when(DREESb$démunis==1~-1,
+                              DREESb$démunis==2~0,
+                              DREESb$démunis==3~1,
+                            DREESb$démunis==999999999~NA)
+#summary(DREESb$démunis)
+
+#table(DREESb$FRjuste)
+DREESb$FRjuste <- case_when(DREESb$FRjuste==1~-1,
+                              DREESb$FRjuste==2~1,
+                            DREESb$FRjuste==999999999~NA)
+#summary(DREESb$FRjuste)
+
+#table(DREESb$cotis)
+DREESb$cotis <- case_when(DREESb$cotis==1~1,
+                              DREESb$cotis==2~-1,
+                              DREESb$cotis==3~0,
+                          DREESb$cotis==999999999~NA)
+#summary(DREESb$cotis)
+
+#table(DREESb$posgd)
+DREESb$posgd <- case_when(DREESb$posgd>12~NA,
+                          DREESb$posgd<12~DREESb$posgd)
+#table(DREESb$posgd)
+#summary(as.factor(DREESb$posgd))
+```
