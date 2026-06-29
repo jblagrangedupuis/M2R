@@ -11,4 +11,4 @@ Les données suivantes sont nécessaires :
 
 ## Fonctionnement 
 
-Le document Rnw crée des scripts R à partir des deux fichiers Rmd contenant l'essentiel du code, il est ensuite "tissé" via Sweave/knitr defçon à produire un document LaTeX compilable contenant tous les graphiques et les variables nécessaires. La compilation du document LaTeX permet d'obtenir le document pdf final. 
+Le document Rnw crée des scripts R à partir des deux fichiers Rmd contenant l'essentiel du code, il est ensuite "tissé" via Sweave/knitr de façon à produire un document LaTeX compilable contenant tous les graphiques et les variables nécessaires. La compilation du document LaTeX permet d'obtenir le document pdf final. 
